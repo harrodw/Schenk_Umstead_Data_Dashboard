@@ -1,0 +1,17 @@
+Deployment rows read (cleaned file): 417
+Extra deployments added from deployments_2024.csv: 58 (Raleigh study area only; file had 3086 rows nationwide)
+Extra deployments added from deployments_2026.csv: 61 (Raleigh study area only; file had 1867 rows nationwide)
+Deployments outside the Raleigh study area (dropped): 1 -> ['KS_Grassland_Fort_Hays_School House (split tank)_F2022']
+Deployment rows after merging same-name rows with overlapping dates: 535 -> 525
+Deployment names used for more than one separate period: 8
+Sites at 50 m: Schenck=90, Umstead=173
+Sequence rows read: 64964
+Sequence rows with unreadable Time.Start (dropped): 3
+Rows whose Deployment name is not in any deployments file (no coordinates, excluded): 16 from 1 names: ['Sch16_2']
+Rows whose name matches but whose timestamp is outside every Start/End window for that name (excluded): 509 of 64961
+  outside-window rows by deployment year: {2011.0: 15, 2012.0: 301, 2013.0: 6, 2016.0: 8, 2018.0: 6, 2024.0: 170, 2026.0: 3}
+Rows used for species counts: 34088; human rows: 24891
+Rows in other categories (not shown on the site): {'Domestic Dog': 3401, 'Human-Camera Trapper': 962, 'Vehicle': 778, 'Calibration distance': 160, 'Small Mammal': 89, 'Unknown Squirrel': 41, 'Unknown Canid': 12, 'Domestic Horse': 8, 'Domestic Cat': 5, 'Weasel Family': 1}
+Public position handling by park: {('Schenck', 'near_exact'): 1, ('Schenck', 'pulled_to_hull'): 7, ('Schenck', 'rounded'): 82, ('Umstead', 'pulled_to_hull'): 25, ('Umstead', 'rounded'): 148}; displacement from true position: median 39 m, max 67 m
+Totals: {"Schenck": {"sites": 90, "site_years": 206, "camera_days": 7968, "years": [2012, 2013, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026], "human": 8027, "white_tailed_deer": 11180, "gray_squirrel": 4793, "coyote": 421, "raccoon": 374, "opossum": 592, "cottontail": 351, "gray_fox": 83, "red_fox": 14, "turkey": 3, "flying_squirrel": 14, "river_otter": 0, "striped_skunk": 0}, "Umstead": {"sites": 173, "site_years": 302, "camera_days": 13835, "years": [2011, 2013, 2018, 2021, 2022, 2023, 2024, 2025, 2026], "human": 16864, "white_tailed_deer": 8779, "gray_squirrel": 5932, "coyote": 674, "raccoon": 482, "opossum": 251, "cottontail": 2, "gray_fox": 37, "red_fox": 47, "turkey": 36, "flying_squirrel": 21, "river_otter": 1, "striped_skunk": 1}}
+Model status (site, site-year): {"Schenck": {"white_tailed_deer": ["ok", "ok"], "gray_squirrel": ["ok", "ok"], "coyote": ["ok", "ok"], "raccoon": ["ok", "ok"], "opossum": ["ok", "ok"], "cottontail": ["ok", "ok"], "gray_fox": ["no_converge", "no_converge"], "red_fox": ["too_few", "too_few"], "turkey": ["too_few", "too_few"], "flying_squirrel": ["too_few", "too_few"], "river_otter": ["too_few", "too_few"], "striped_skunk": ["too_few", "too_few"]}, "Umstead": {"white_tailed_deer": ["ok", "ok"], "gray_squirrel": ["ok", "ok"], "coyote": ["ok", "ok"], "raccoon": ["ok", "ok"], "opossum": ["ok", "ok"], "cottontail": ["too_few", "too_few"], "gray_fox": ["no_converge", "ok"], "red_fox": ["ok", "ok"], "turkey": ["ok", "ok"], "flying_squirrel": ["ok", "ok"], "river_otter": ["too_few", "too_few"], "striped_skunk": ["too_few", "too_few"]}, "Combined": {"white_tailed_deer": ["ok", "ok"], "gray_squirrel": ["ok", "ok"], "coyote": ["ok", "ok"], "raccoon": ["ok", "ok"], "opossum": ["ok", "ok"], "cottontail": ["ok", "ok"], "gray_fox": ["no_converge", "no_converge"], "red_fox": ["ok", "ok"], "turkey": ["ok", "ok"], "flying_squirrel": ["ok", "ok"], "river_otter": ["too_few", "too_few"], "striped_skunk": ["too_few", "too_few"]}}
