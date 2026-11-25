@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mammals of Schenck Forest and Umstead State Park</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+:root{
+  --paper:#f0f2ed; --paper-2:#e4e8e0; --ink:#1d2d28; --ink-2:#51625b; --rule:#c9d0c6;
+  --schenck:#b3202a; --umstead:#0b5ca8; --both:#3d6b4e;
+  --accent:var(--both);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#16201c; --paper-2:#1f2b26; --ink:#e8ede6; --ink-2:#a3b2aa; --rule:#33433c;
+        --schenck:#ff7b82; --umstead:#6db4f5; --both:#8fc7a0;}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans);-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:3px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 20px}
+header.top{padding:22px 0 0;border-bottom:1px solid var(--rule)}
+h1{font:600 clamp(1.5rem,3.2vw,2.3rem)/1.15 var(--serif);margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 16px;color:var(--ink-2);max-width:70ch}
+nav[role=tablist]{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;border-bottom:4px solid transparent;padding:10px 16px 8px;font-weight:600;color:var(--ink-2)}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tab)}
+nav button .dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--tab);margin-right:.5em}
+section.view[hidden]{display:none}
+/* species rail */
+.rail{display:flex;gap:6px;overflow-x:auto;padding:14px 0 10px;scrollbar-width:thin;margin:0 -20px;padding-left:20px;padding-right:20px}
+.chip{flex:0 0 auto;width:92px;background:none;border:0;text-align:center;padding:4px 2px;border-radius:10px}
+.chip .ph{display:block;width:68px;height:68px;border-radius:50%;margin:0 auto 4px;background-size:cover;border:3px solid transparent;box-shadow:0 0 0 1px var(--rule)}
+.chip[aria-pressed=true] .ph{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.chip .nm{display:block;font-size:.76rem;line-height:1.2;color:var(--ink)}
+.chip .ct{display:block;font-size:.72rem;color:var(--ink-2)}
+.chip.empty .ph{filter:grayscale(1);opacity:.55}
+/* main grid */
+.grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(280px,1fr);gap:28px;align-items:start}
+@media (max-width:960px){.grid{grid-template-columns:1fr}}
+@media (max-width:560px){nav[role=tablist]{gap:0;flex-wrap:nowrap;overflow-x:auto}nav button{padding:10px 10px 8px;font-size:.85rem;white-space:nowrap}.wrap{padding:0 14px}.rail{margin:0 -14px;padding-left:14px}}
+.controls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:0 0 10px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--paper-2)}
+.seg button{background:none;border:0;padding:6px 12px;font-size:.88rem}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.seg button[aria-pressed=true]{color:#0d1511}}
+.lbl{font-size:.82rem;color:var(--ink-2);margin-right:6px}
+#mapwrap{position:relative;border:1px solid var(--rule);border-radius:4px;overflow:hidden}
+#map{height:min(66vh,620px);min-height:380px;background:var(--paper-2)}
+.maptag{position:absolute;left:58px;top:10px;z-index:500;background:color-mix(in srgb,var(--paper) 92%,transparent);padding:6px 10px;border-radius:6px;font-size:.84rem;max-width:min(70%,380px)}
+.legend{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--ink-2);margin:8px 0 0;flex-wrap:wrap}
+.legend .bar{width:150px;height:10px;border-radius:5px;background:linear-gradient(90deg,#f6e8a6,#f2a949,#d9502e,#7a1230)}
+.years{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0;align-items:center}
+.yr{border:1px solid var(--rule);background:var(--paper-2);border-radius:999px;padding:2px 10px;font-size:.82rem}
+.yr[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.yr[aria-pressed=true]{color:#0d1511}}
+.yr.none{opacity:.45}
+.linkbtn{background:none;border:0;text-decoration:underline;color:var(--accent);font-size:.82rem;padding:2px 4px}
+/* species panel */
+.card .pic{display:block;width:100%;aspect-ratio:16/10;border:1px solid var(--rule);border-radius:4px;overflow:hidden;position:relative;padding:0;background:var(--paper-2)}
+.card .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.card .credit{font-size:.74rem;color:var(--ink-2);margin:4px 0 12px}
+.card h2{font:600 1.55rem/1.2 var(--serif);margin:.2rem 0 0}
+.card .sci{font-style:italic;color:var(--ink-2);margin:0 0 10px}
+.card p{margin:.4rem 0;max-width:62ch}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:10px 0}
+.stats b{display:block;font:600 1.35rem/1.1 var(--serif)}
+.stats span{font-size:.76rem;color:var(--ink-2)}
+.src{font-size:.82rem;color:var(--ink-2)}
+/* lower grid */
+.lower{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;margin:34px 0 10px;align-items:start}
+@media (max-width:960px){.lower{grid-template-columns:1fr}}
+h3{font:600 1.25rem/1.25 var(--serif);margin:0 0 4px}
+.note{font-size:.84rem;color:var(--ink-2);margin:6px 0}
+.chartbox{position:relative;height:300px}
+.scen{margin:10px 0}
+.scen input[type=range]{width:100%;accent-color:var(--accent)}
+.scen .ticks{display:flex;justify-content:space-between;font-size:.72rem;color:var(--ink-2)}
+table.mod{border-collapse:collapse;width:100%;font-size:.86rem;margin:8px 0}
+table.mod th,table.mod td{padding:4px 6px;border-bottom:1px solid var(--rule);text-align:left}
+table.mod td.num,table.mod th.num{text-align:right;font-variant-numeric:tabular-nums}
+table.mod tr.cur{background:var(--paper-2);font-weight:600}
+.warn{background:var(--paper-2);border-left:4px solid var(--accent);padding:8px 12px;font-size:.88rem;margin:10px 0}
+footer{border-top:1px solid var(--rule);margin-top:40px;padding:18px 0 40px;font-size:.82rem;color:var(--ink-2)}
+/* about */
+.about{max-width:76ch;padding:22px 0 10px}
+.about h2{font:600 1.6rem/1.2 var(--serif);margin:1.6rem 0 .4rem}
+.about table{border-collapse:collapse;width:100%;font-size:.9rem;margin:10px 0}
+.about th,.about td{border-bottom:1px solid var(--rule);padding:4px 8px;text-align:right}
+.about th:first-child,.about td:first-child{text-align:left}
+.metricbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:2px 0 14px;padding:10px 12px;border-left:4px solid var(--accent);background:var(--paper-2)}
+.chartbox.tall{height:330px}
+.trend{margin-top:34px}
+.stats .hl b{color:var(--accent)}
+.stats{grid-template-columns:repeat(2,1fr)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Mammals of Schenck Forest and Umstead State Park</h1>
+  <p class="sub">What camera traps recorded in two forests in Raleigh, North Carolina: where each species turns up, when it is active, and how it relates to people on the trails.</p>
+  <nav role="tablist" aria-label="Site">
+    <button role="tab" id="tab-schenck" data-tab="schenck" style="--tab:var(--schenck)"><span class="dot"></span>Schenck Forest</button>
+    <button role="tab" id="tab-umstead" data-tab="umstead" style="--tab:var(--umstead)"><span class="dot"></span>Umstead State Park</button>
+    <button role="tab" id="tab-both" data-tab="both" style="--tab:var(--both)"><span class="dot"></span>Both sites</button>
+    <button role="tab" id="tab-about" data-tab="about" style="--tab:var(--ink-2)">About</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<section class="view" id="view-main" aria-labelledby="tab-both">
+  <div class="rail" id="rail" role="group" aria-label="Choose a species"></div>
+
+  <div class="metricbar"><span class="lbl">Measure every analysis as</span>
+    <span class="seg" id="seg-metric"><button data-v="rate" aria-pressed="true">Detection rate</button><button data-v="occ" aria-pressed="false">Naive occupancy</button></span>
+    <span class="note" id="metric-note"></span></div>
+
+  <div class="grid">
+    <div>
+      <div class="controls">
+        <div><span class="lbl">Show</span>
+          <span class="seg" id="seg-view"><button data-v="observed" aria-pressed="true">Observed</button><button data-v="predicted" aria-pressed="false">Predicted from human activity</button></span></div>
+      </div>
+      <div id="scenbox" class="scen" hidden>
+        <label for="scen" class="lbl" id="scen-lbl"></label>
+        <input type="range" id="scen" min="0" max="5" step="1" value="3" aria-describedby="scen-lbl">
+        <div class="ticks"><span>No people</span><span>¼×</span><span>½×</span><span>As observed</span><span>2×</span><span>4×</span></div>
+      </div>
+      <div id="mapwrap"><div id="map" role="application" aria-label="Map of detections"></div><div class="maptag" id="maptag" hidden></div></div>
+      <div class="legend"><span>Fewer</span><span class="bar"></span><span>More</span><span id="legend-top"></span></div>
+      <div class="years" id="years" aria-label="Years to include"></div>
+      <p class="note">Camera locations are not shown. The colored layer is smoothed from positions rounded to about 100 m. Each photo sequence counts as one detection. Map tiles © OpenStreetMap contributors.</p>
+    </div>
+
+    <aside class="card" id="card" aria-live="polite"></aside>
+  </div>
+
+  <section class="trend">
+    <h3 id="trend-title">How has it changed through time?</h3>
+    <div class="chartbox tall"><canvas id="tchart" role="img" aria-label="Change through the years"></canvas></div>
+    <p class="note" id="trend-note"></p>
+  </section>
+
+  <div class="lower">
+    <div>
+      <h3>When is it active?</h3>
+      <div class="controls" style="margin-top:8px">
+        <span class="seg" id="seg-curve"><button data-v="curve" aria-pressed="true">Activity curve</button><button data-v="bars" aria-pressed="false">Hourly bars</button></span>
+        <label><input type="checkbox" id="chk-humans"> <span class="lbl">Compare with people</span></label>
+      </div>
+      <div class="chartbox"><canvas id="chart" aria-label="Time of day of detections" role="img"></canvas></div>
+      <p class="note" id="act-note"></p>
+    </div>
+    <div>
+      <h3>Does human activity matter?</h3>
+      <div class="controls" style="margin-top:8px">
+        <span class="seg" id="seg-unit"><button data-v="site" aria-pressed="true">Compare sites</button><button data-v="site_year" aria-pressed="false">Compare site-years</button></span>
+      </div>
+      <div id="modelbox"></div>
+    </div>
+  </div>
+</section>
+
+<section class="view about" id="view-about" hidden aria-labelledby="tab-about"></section>
+</main>
+
+<footer><div class="wrap">Data: camera-trap sequences from Schenck Forest (NC State University) and William B. Umstead State Park (NC State Parks), including years run under Snapshot USA. Species descriptions summarize the NC Wildlife Resources Commission. Built with Leaflet, Leaflet.heat and Chart.js.</div></footer>
+
+<noscript><div class="wrap"><p>This dashboard needs JavaScript to draw the maps and charts.</p></div></noscript>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/leaflet-heat-global.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script src="data/dashboard-data.js"></script>
+<script src="data/species.js"></script>
+<script>
+/* Load check: say exactly which file is missing instead of failing silently. */
+(function(){
+  var need=[["vendor/leaflet.js",window.L],["vendor/leaflet-heat-global.js",window.L&&window.L.heatLayer],
+            ["vendor/chart.umd.js",window.Chart],["data/dashboard-data.js",window.DASH_DATA],["data/species.js",window.SPECIES]];
+  var miss=need.filter(function(n){return !n[1];}).map(function(n){return n[0];});
+  if(!miss.length) return;
+  window.__DASH_STOP=true;
+  var box=document.createElement("div"); box.className="wrap";
+  box.style.cssText="padding:24px 0;font:16px/1.5 system-ui,sans-serif";
+  box.innerHTML="<h2 style='margin:0 0 8px'>The dashboard could not load all of its files</h2>"+
+    "<p>Missing or unreadable: <b>"+miss.join(", ")+"</b></p>"+
+    "<p>These files must sit in folders next to <code>index.html</code>: <code>data/</code>, <code>vendor/</code> and <code>img/</code>. "+
+    "If you opened <code>index.html</code> on its own, open it from inside the unzipped <code>schenck-umstead-dashboard</code> folder instead. "+
+    "On GitHub Pages, check that all three folders were committed and that the folder names are lowercase and spelled exactly as above.</p>";
+  document.body.insertBefore(box,document.body.firstChild);
+})();
+</script>
+<script>
+(function(){
+"use strict";
+if(window.__DASH_STOP) return;
+const D = window.DASH_DATA, SP = window.SPECIES;
+const SPK = Object.fromEntries(SP.map(s=>[s.key,s]));
+const NB = D.meta.hour_bins;
+const TABS = {schenck:{locs:["Schenck"],model:"Schenck",name:"Schenck Forest",color:"--schenck"},
+              umstead:{locs:["Umstead"],model:"Umstead",name:"Umstead State Park",color:"--umstead"},
+              both:{locs:["Schenck","Umstead"],model:"Combined",name:"both sites",color:"--both"}};
+const SCEN = [0,0.25,0.5,1,2,4];
+const SCEN_TXT = ["no people recorded","a quarter as many people","half as many people","people as observed","twice as many people","four times as many people"];
+const SCEN_ROW = ["No people","¼ as many","½ as many","As observed","2× as many","4× as many"];
+const S = {tab:"both", sp:"white_tailed_deer", years:new Set(), view:"observed", metric:"rate", scen:3, unit:"site", curve:"curve", humans:false};
+const $ = id => document.getElementById(id);
+const pl = (n,w,ws)=> n===1?w:(ws||w+"s");
+const fmt = (n,d=0)=>Number(n).toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const isRate = () => S.metric==="rate";
+
+/* ---------- helpers ---------- */
+function sitesIn(tab){ return D.sites.filter(s=>TABS[tab].locs.includes(s.loc)); }
+function yearsIn(tab){ const y=new Set(); sitesIn(tab).forEach(s=>Object.keys(s.y).forEach(k=>y.add(+k))); return [...y].sort((a,b)=>a-b); }
+function siteStats(tab, sp, years){
+  const out=[];
+  for(const s of sitesIn(tab)){
+    let d=0,n=0,h=0,ys=0,yd=0;
+    for(const y of years){ const r=s.y[y]; if(r){ d+=r.d; h+=r.h; const c=r[sp]||0; n+=c; ys++; if(c>0) yd++; } }
+    if(d>0) out.push({s, d, n, h, ys, yd, rate:n/d*100, occ:yd/ys, hr:h/d*100});
+  }
+  return out;
+}
+function modelFor(){ const m=D.models[TABS[S.tab].model][S.sp]; return m?m[S.unit][S.metric]:null; }
+function predRate(m, loc, hr, k){
+  let eta=m.b0+m.b_h*Math.log1p(k*hr);
+  if(loc==="Umstead") eta+=m.b_umstead||0;
+  return 100*Math.exp(eta);
+}
+function predOcc(m, loc, hr, effort, k){
+  let eta=m.b0+m.b_h*Math.log1p(k*hr)+m.b_e*Math.log(effort);
+  if(loc==="Umstead") eta+=m.b_umstead||0;
+  return 1/(1+Math.exp(-eta));
+}
+function predVal(m, r, k){ // value used on the map and in the scenario table
+  return isRate() ? predRate(m,r.s.loc,r.hr,k) : predOcc(m,r.s.loc,r.hr, S.unit==="site_year"? r.d/r.ys : r.d, k);
+}
+function pctl(arr,p){ if(!arr.length) return 0; const a=[...arr].sort((x,y)=>x-y); return a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))]; }
+function fmtBin(i){ const h=Math.floor(i/2), m=i%2?"30":"00"; const hh=((h+11)%12)+1; return hh+":"+m+" "+(h<12?"am":"pm"); }
+function pc(x,d=0){ return (x>0?"+":"")+fmt(x,d)+"%"; }
+
+/* ---------- map (heat layer only; no camera positions are drawn) ---------- */
+const map = L.map("map",{minZoom:12,maxZoom:18,zoomSnap:.5});
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(map);
+const heat = L.heatLayer([],{radius:26,blur:20,minOpacity:.25,max:1,maxZoom:13,
+  gradient:{0.15:"#f6e8a6",0.45:"#f2a949",0.75:"#d9502e",1:"#7a1230"}}).addTo(map);
+map.on("zoomend",()=>{ const r=Math.max(16,26*Math.pow(2,(map.getZoom()-14)*.7)); heat.setOptions({radius:r,blur:r*.75}); });
+function fitToTab(){ map.fitBounds(L.latLngBounds(sitesIn(S.tab).map(s=>[s.lat,s.lon])),{padding:[24,24]}); }
+
+function renderMap(){
+  const years=[...S.years];
+  const st=siteStats(S.tab,S.sp,years);
+  const m=modelFor();
+  const modelOk = m && m.status==="ok";
+  if(S.view==="predicted" && !modelOk) S.view="observed";
+  const predicted = S.view==="predicted", k=SCEN[S.scen];
+  const obs = r => isRate()? r.rate : r.occ;
+  const obsVals = st.map(obs).filter(v=>v>0);
+  // The heat layer adds up nearby sites, so scale it by the smoothed (summed) value, not the single-site value.
+  const kx=111320*Math.cos(35.83*Math.PI/180), ky=110574, sig=100;
+  const P=st.map(r=>({x:r.s.lon*kx,y:r.s.lat*ky,v:obs(r)}));
+  const sums=P.map(a=>{let t=0; for(const b of P){const dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy; if(d2<9*sig*sig) t+=b.v*Math.exp(-d2/(2*sig*sig));} return t;}).filter(v=>v>0);
+  const top = sums.length ? Math.max(pctl(sums,.95),1e-9) : 1;
+  heat.setOptions({max:top});
+  heat.setLatLngs(st.map(r=>[r.s.lat,r.s.lon, predicted? predVal(m,r,k) : obs(r)]).filter(p=>p[2]>0));
+  const best = st.reduce((a,r)=>Math.max(a,obs(r)),0);
+  $("legend-top").textContent = !obsVals.length ? "" :
+    `Darkest areas are in the top 5% of smoothed ${isRate()?"detection rates":"occupancy"} (highest single site: ${isRate()? fmt(best,1)+" per 100 camera-days" : fmt(best*100)+"% of its sampled years"})`;
+  const tag=$("maptag");
+  if(!obsVals.length){ tag.hidden=false; tag.textContent="No detections of this species with a mapped camera in the selected years."; }
+  else if(predicted){ tag.hidden=false; tag.textContent=`Model prediction if there were ${SCEN_TXT[S.scen]} at each camera.`; }
+  else tag.hidden=true;
+}
+
+/* ---------- species rail ---------- */
+function renderRail(){
+  const rail=$("rail"); rail.innerHTML="";
+  const years=[...S.years];
+  for(const sp of SP){
+    const st=siteStats(S.tab,sp.key,years); const n=st.reduce((a,r)=>a+r.n,0), k=st.filter(r=>r.n>0).length;
+    const b=document.createElement("button"); b.className="chip"+(n===0?" empty":""); b.setAttribute("aria-pressed",sp.key===S.sp);
+    b.dataset.k=sp.key; b.title = n===0 ? "No detections with a mapped camera in this view" : `${fmt(n)} detections at ${k} of ${st.length} sites`;
+    const label = isRate()? fmt(n)+" det." : (st.length? fmt(k/st.length*100)+"% occ." : "–");
+    b.innerHTML=`<span class="ph" style="background-image:url('${sp.img}');background-position:${sp.focus}"></span><span class="nm">${sp.name}</span><span class="ct">${label}</span>`;
+    b.addEventListener("click",()=>{S.sp=sp.key; refresh();});
+    rail.appendChild(b);
+  }
+}
+
+/* ---------- species card ---------- */
+function renderCard(){
+  const sp=SPK[S.sp], years=[...S.years];
+  const st=siteStats(S.tab,S.sp,years);
+  const n=st.reduce((a,r)=>a+r.n,0), d=st.reduce((a,r)=>a+r.d,0), k=st.filter(r=>r.n>0).length;
+  const links=sp.sources.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(" · ");
+  $("card").innerHTML=`
+    <a class="pic" href="${sp.imgFull}" target="_blank" rel="noopener" aria-label="Open the full photo of ${sp.name}"><img src="${sp.img}" alt="Camera-trap photo of a ${sp.name.toLowerCase()}" style="object-position:${sp.focus}"></a>
+    <p class="credit">${sp.credit?("Photo: "+sp.credit):"Photo: project camera trap (photographer credit to be added)"}</p>
+    <h2>${sp.name}</h2><p class="sci">${sp.sci}</p>
+    <p>${sp.blurb}</p>
+    <p class="src">Summarized from ${links}.</p>
+    <div class="stats">
+      <div class="${isRate()?"hl":""}"><b>${d?fmt(n/d*100,1):"–"}</b><span>detections per 100 camera-days (${fmt(n)} detections)</span></div>
+      <div class="${isRate()?"":"hl"}"><b>${st.length?fmt(k/st.length*100):"–"}%</b><span>naive occupancy (${k} of ${st.length} sites)</span></div>
+    </div>
+    <p class="note">${TABS[S.tab].name}, ${S.years.size===yearsIn(S.tab).length?"all years":[...S.years].sort().join(", ")}. ${n===0?"This species has no detections at a camera with known coordinates in this view, so the map is empty. See About for what is missing.":""}</p>`;
+}
+
+/* ---------- years ---------- */
+function renderYears(){
+  const box=$("years"); box.innerHTML='<span class="lbl">Years on the map</span>';
+  const all=yearsIn(S.tab);
+  for(const y of all){
+    const b=document.createElement("button"); b.className="yr"; b.textContent=y; b.setAttribute("aria-pressed",S.years.has(y));
+    b.addEventListener("click",()=>{ if(S.years.has(y)){ if(S.years.size>1) S.years.delete(y);} else S.years.add(y); refresh(); });
+    box.appendChild(b);
+  }
+  const a=document.createElement("button"); a.className="linkbtn"; a.textContent="All years"; a.addEventListener("click",()=>{S.years=new Set(all);refresh();}); box.appendChild(a);
+}
+
+/* ---------- change through time ---------- */
+let tchart=null;
+function renderTrend(){
+  const tr=(D.trends[TABS[S.tab].model]||{})[S.sp], sp=SPK[S.sp];
+  const col=cssVar(TABS[S.tab].color)||cssVar("--both"), ink=cssVar("--ink-2"), grid=cssVar("--rule"), paper=cssVar("--paper");
+  const rate=isRate();
+  const v=(rate?tr.rate:tr.occ.map(x=>x*100)), lo=(rate?tr.rate_lo:tr.occ_lo.map(x=>x*100)), hi=(rate?tr.rate_hi:tr.occ_hi.map(x=>x*100));
+  const pts=a=>a.map((y,i)=>({x:tr.years[i],y}));
+  const low=tr.n.map(n=>n<8);
+  if(tchart) tchart.destroy();
+  tchart=new Chart($("tchart"),{type:"line",data:{datasets:[
+    {label:"upper",data:pts(hi),borderWidth:0,pointRadius:0,fill:"+1",backgroundColor:col+"30",tension:0},
+    {label:"lower",data:pts(lo),borderWidth:0,pointRadius:0,fill:false,tension:0},
+    {label:rate?"Detections per 100 camera-days":"Naive occupancy (%)",data:pts(v),borderColor:col,backgroundColor:col,borderWidth:2.5,tension:0,
+     pointRadius:5,pointBorderWidth:2,pointBackgroundColor:low.map(l=>l?paper:col),pointBorderColor:col}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false},tooltip:{filter:i=>i.datasetIndex===2,callbacks:{
+        title:i=>String(i[0].parsed.x),
+        label:c=>{const i=c.dataIndex; return rate?`${c.parsed.y.toFixed(1)} per 100 camera-days (95% interval ${lo[i].toFixed(1)} to ${hi[i].toFixed(1)})`:`${c.parsed.y.toFixed(0)}% of sites (95% interval ${lo[i].toFixed(0)} to ${hi[i].toFixed(0)})`;},
+        afterLabel:c=>{const i=c.dataIndex; return `${tr.n[i]} site-years, ${fmt(tr.days[i])} camera-days, ${fmt(tr.det[i])} detections`+(tr.n[i]<8?" (few sites: read with care)":"");}}}},
+      scales:{x:{type:"linear",min:Math.min(...tr.years)-.5,max:Math.max(...tr.years)+.5,ticks:{color:ink,stepSize:1,callback:x=>Number.isInteger(x)?x:""},grid:{display:false}},
+              y:{beginAtZero:true,max:rate?undefined:100,ticks:{color:ink,callback:x=>rate?x:x+"%"},grid:{color:grid},
+                 title:{display:true,text:rate?"Detections per 100 camera-days":"Sites with a detection (%)",color:ink}}}}});
+  const total=tr.det.reduce((a,b)=>a+b,0);
+  const sl = rate?tr.slope_rate:tr.slope_occ;
+  let txt = `Each point is one year; the shaded band is a 95% interval (${rate?"bootstrap over site-years":"Wilson interval"}). Hollow points have fewer than 8 site-years. The map’s year buttons do not change this chart. `;
+  if(total===0) txt = "No detections with a mapped camera, so there is nothing to chart. ";
+  else if(sl){
+    const ch=(sl.per_year-1)*100, clo=(sl.lo-1)*100, chi=(sl.hi-1)*100;
+    const clear = sl.lo>1 || sl.hi<1;
+    txt += rate ? `Overall trend: ${pc(ch,1)} per year (95% CI ${pc(clo,1)} to ${pc(chi,1)}), ${clear?"a clear trend":"no clear trend"}. `
+                : `Overall trend: the odds that a site has a detection change by ${pc(ch,1)} per year (95% CI ${pc(clo,1)} to ${pc(chi,1)}), ${clear?"a clear trend":"no clear trend"}. `;
+    txt += "Different cameras were used in different years, so treat trends as exploratory.";
+  } else txt += "Too few detections or years to estimate an overall trend.";
+  $("trend-note").textContent=txt;
+  $("trend-title").textContent = `How has ${sp.name.toLowerCase()} ${rate?"detection rate":"occupancy"} changed through time?`;
+}
+
+/* ---------- activity chart ---------- */
+let chart=null;
+function hourly(key, tab, years){
+  const arr=new Array(NB).fill(0);
+  for(const loc of TABS[tab].locs){
+    const by=(D.hourly[loc]||{})[key]||{};
+    for(const y of years){ const a=by[y]; if(a) for(let i=0;i<NB;i++) arr[i]+=a[i]; }
+  }
+  return arr;
+}
+function nightShare(key, tab, years){
+  let n=0,t=0;
+  for(const loc of TABS[tab].locs){ const by=(D.night[loc]||{})[key]||{}; for(const y of years){ const a=by[y]; if(a){ n+=a[0]; t+=a[1]; } } }
+  return [n,t];
+}
+function smooth(arr,sigma){
+  const n=arr.length, out=new Array(n).fill(0), w=[], R=Math.ceil(sigma*3);
+  for(let j=-R;j<=R;j++) w.push(Math.exp(-0.5*(j/sigma)**2));
+  const ws=w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<n;i++){ let s=0; for(let j=-R;j<=R;j++) s+=arr[((i+j)%n+n)%n]*w[j+R]; out[i]=s/ws; }
+  return out;
+}
+function share(arr, curve){
+  const tot=arr.reduce((a,b)=>a+b,0); if(!tot) return arr.map(()=>0);
+  const src = curve?smooth(arr,1.5):arr; const ss=src.reduce((a,b)=>a+b,0);
+  return src.map(v=>v/ss*100*(NB/24));
+}
+function renderChart(){
+  const years=[...S.years], sp=SPK[S.sp];
+  const raw=hourly(S.sp,S.tab,years), total=raw.reduce((a,b)=>a+b,0);
+  const isCurve = S.curve==="curve";
+  let labels, data, hum=null;
+  if(isCurve){
+    labels=[...Array(NB).keys()].map(fmtBin);
+    data=share(raw,true);
+    if(S.humans) hum=share(hourly("human",S.tab,years),true);
+  } else {
+    const to24=a=>{const o=new Array(24).fill(0); a.forEach((v,i)=>o[Math.floor(i/2)]+=v); return o;};
+    const p=a=>{const t=a.reduce((x,y)=>x+y,0); return t? a.map(v=>v/t*100):a;};
+    labels=[...Array(24).keys()].map(h=>fmtBin(h*2));
+    data=p(to24(raw)); if(S.humans) hum=p(to24(hourly("human",S.tab,years)));
+  }
+  const col=cssVar(TABS[S.tab].color)||cssVar("--both"), grid=cssVar("--rule"), ink=cssVar("--ink-2");
+  const ds=[{label:sp.name,data,borderColor:col,backgroundColor:isCurve?col+"33":col+"aa",fill:isCurve,tension:.35,pointRadius:0,borderWidth:2.5}];
+  if(hum) ds.push({label:"People",data:hum,borderColor:ink,backgroundColor:ink+"88",borderDash:[6,4],fill:false,tension:.35,pointRadius:0,borderWidth:2});
+  if(chart) chart.destroy();
+  chart=new Chart($("chart"),{type:isCurve?"line":"bar",data:{labels,datasets:ds},options:{
+    responsive:true,maintainAspectRatio:false,animation:false,
+    plugins:{legend:{display:!!hum,labels:{color:ink}},tooltip:{callbacks:{title:i=>"Around "+i[0].label,label:c=>`${c.dataset.label}: ${c.parsed.y.toFixed(1)}% of detections per hour`}}},
+    scales:{x:{ticks:{color:ink,maxRotation:0,autoSkip:false,callback:function(v,i){const step=isCurve?6:3; return i%step===0?this.getLabelForValue(v).replace(":00",""):"";}},grid:{display:false}},
+            y:{beginAtZero:true,ticks:{color:ink,callback:v=>v+"%"},grid:{color:grid},title:{display:true,text:"% of detections per hour",color:ink}}}}});
+  const sm=smooth(raw,1.5); let pk=0; sm.forEach((v,i)=>{if(v>sm[pk]) pk=i;});
+  const [nn,nt]=nightShare(S.sp,S.tab,years);
+  let txt;
+  if(total===0) txt="No detections with a mapped camera in this view, so there is no activity pattern to show.";
+  else if(total<5) txt=`Only ${fmt(total)} ${pl(total,"detection")}, too few to describe a daily pattern. `;
+  else{
+    txt=`${fmt(total)} detections; activity peaks around ${fmtBin(pk)}. ${nt?fmt(nn/nt*100):"–"}% were between sunset and sunrise (computed for Raleigh on each date). `;
+    if(total<30) txt+="With so few detections the curve is rough; treat it as a hint only. ";
+  }
+  $("act-note").textContent = txt + "Every photo sequence is counted (no waiting period). Times are camera-clock times, not corrected for daylight saving. This chart always uses detections, so it does not change with the detection rate / occupancy switch.";
+}
+
+/* ---------- human-activity model panel ---------- */
+function renderModel(){
+  const box=$("modelbox"), m=modelFor(), sp=SPK[S.sp], years=[...S.years];
+  const st=siteStats(S.tab,S.sp,years);
+  const minD=D.meta.min_detections_for_model, minU=D.meta.min_units_detected_for_model;
+  const unitW = S.unit==="site"?pl(2,"site"):"site-years";
+  if(!m || m.status!=="ok"){
+    let why;
+    if(m && m.status==="too_few"){
+      why = isRate() ? `Only ${fmt(m.total)} ${pl(m.total,"detection")} at ${m.n_detected} ${unitW} are available here; this model needs at least ${minD} detections and ${minU} ${unitW} with a detection.`
+                     : `${m.n_detected} of ${m.n_units} ${unitW} have a detection here; the occupancy model needs at least ${minU} ${unitW} with and ${minU} without one.`;
+    } else why="The model could not be fitted reliably for this species and view.";
+    box.innerHTML=`<div class="warn">${why} The map shows observed values only.</div>`; return;
+  }
+  const lo=m.b_h-1.96*m.se_h, hi=m.b_h+1.96*m.se_h;
+  const dir = (lo>0)?"higher":(hi<0)?"lower":null;
+  const what = isRate()?"detections per camera-day":"the chance of a detection";
+  const verdict = dir ? `${sp.name} ${what} tends to be <b>${dir}</b> at cameras that record more people (a statistically clear pattern).`
+                      : `There is <b>no clear relationship</b> between ${sp.name.toLowerCase()} ${isRate()?"detections":"occupancy"} and people at cameras in this data.`;
+  const tot=st.reduce((a,r)=>a+r.d,0);
+  const mean=k=> isRate() ? st.reduce((a,r)=>a+predVal(m,r,k)*r.d,0)/(tot||1) : st.reduce((a,r)=>a+predVal(m,r,k),0)/(st.length||1)*100;
+  const base=mean(1);
+  const rows=SCEN.map((k,i)=>{ const v=mean(k), ch=base?((v/base-1)*100):0;
+    return `<tr class="${i===S.scen?"cur":""}"><td>${SCEN_ROW[i]}</td><td class="num">${fmt(v,1)}${isRate()?"":"%"}</td><td class="num">${i===3?"–":pc(ch,0)}</td></tr>`;}).join("");
+  let flags="";
+  if(isRate() && m.alpha<0.01) flags+=" The fit behaves like a simple Poisson model, so the uncertainty may be understated.";
+  if(m.total<60) flags+=" There are few detections, so treat this as exploratory.";
+  const desc = isRate()
+    ? `Negative-binomial regression of ${sp.name.toLowerCase()} counts on ln(1 + people detections per 100 camera-days), with camera-days as exposure`
+    : `Logistic regression of whether ${sp.name.toLowerCase()} was detected (yes/no) on ln(1 + people detections per 100 camera-days) and ln(camera-days)`;
+  box.innerHTML=`
+    <p>${verdict}</p>
+    <table class="mod" aria-label="Predicted value by level of human activity">
+      <thead><tr><th>If there were…</th><th class="num">${isRate()?"Detections per 100 camera-days":"Chance a site has a detection"}</th><th class="num">Change</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note">${isRate()?"Effort-weighted average":"Average"} over the mapped cameras in ${TABS[S.tab].name}. Choose “Predicted from human activity” above the map to see this on the map.</p>
+    <div class="note"><b>Model.</b> ${desc}${S.tab==="both"?" and a term for the park":""}${S.unit==="site_year"?"; standard errors cluster by site":""}. Coefficient for people = ${m.b_h.toFixed(3)} (95% CI ${lo.toFixed(3)} to ${hi.toFixed(3)}, p = ${m.p_h<0.001?"<0.001":m.p_h.toFixed(3)}), based on ${fmt(m.n_units)} ${S.unit==="site"?"sites (all years pooled)":"site-years"}${isRate()?` and ${fmt(m.total)} detections`:` (${m.n_detected} with a detection)`}.${flags}</div>
+    <div class="warn">This shows association, not cause. Cameras on busy trails differ from quiet ones in other ways too, and the model uses all years even if you have filtered the map.</div>`;
+}
+
+/* ---------- about ---------- */
+function renderAbout(){
+  const T=D.totals, q=D.meta.qc, ck=D.meta.clock;
+  const yrs=k=>T[k].years.join(", ");
+  const rows=SP.map(s=>`<tr><td>${s.name}</td><td>${fmt(T.Schenck[s.key])}</td><td>${fmt(T.Umstead[s.key])}</td></tr>`).join("");
+  const crow=Object.keys(ck).sort().map(y=>{const c=ck[y]; return `<tr><td>${y}</td><td>${c.diurnal_n}</td><td>${c.diurnal_night==null?"–":fmt(c.diurnal_night*100)+"%"}</td><td>${c.noct_n}</td><td>${c.noct_day==null?"–":fmt(c.noct_day*100)+"%"}</td></tr>`;}).join("");
+  $("view-about").innerHTML=`
+    <h2>What this dashboard shows</h2>
+    <p>Camera traps are motion-triggered cameras. This site summarizes what they recorded at two forests in Raleigh, so that rangers, students, researchers and visitors can see where each species is detected, when in the day it is active, how it has changed through the years, and how detections relate to the number of people recorded at the same cameras.</p>
+    <p>Pick a site at the top, pick a species from the photo strip, and use the year buttons and toggles to explore. The switch above the map changes the maps, trends and human-activity models between two measures of use:</p>
+    <ul>
+      <li><b>Detection rate</b>: photo sequences per 100 camera-days. It reflects how much a place is <em>used</em>, because the same animal can trigger a camera many times.</li>
+      <li><b>Naive occupancy</b>: the share of sites (or site-years) with at least one detection. “Naive” means it does not correct for animals that were present but not detected, and a site with more camera-days has more chance to record a species.</li>
+    </ul>
+
+    <h2>The two places</h2>
+    <p><b>William B. Umstead State Park</b> is managed by North Carolina State Parks. It lies in Wake County, about 10 miles northwest of downtown Raleigh, with an extensive trail network and three manmade lakes.</p>
+    <p><b>Schenck Forest</b> is managed by the Forest Assets Team of NC State University’s College of Natural Resources as a multi-use working forest. It serves as an outdoor laboratory for teaching and research while also supporting recreation and timber income.</p>
+    <p>Camera records here run from ${Math.min(...T.Schenck.years,...T.Umstead.years)} to ${Math.max(...T.Schenck.years,...T.Umstead.years)}. Some years are labeled Snapshot USA in the project records. Snapshot USA is a collaborative effort to sample mammal populations with camera traps across the United States; the Smithsonian Institution and the North Carolina Museum of Natural Sciences are named on its project page.</p>
+
+    <h2>The data in this build</h2>
+    <table><thead><tr><th></th><th>Schenck Forest</th><th>Umstead State Park</th></tr></thead><tbody>
+      <tr><td>Camera sites (within 50 m = one site)</td><td>${T.Schenck.sites}</td><td>${T.Umstead.sites}</td></tr>
+      <tr><td>Site-years with data</td><td>${T.Schenck.site_years}</td><td>${T.Umstead.site_years}</td></tr>
+      <tr><td>Camera-days of effort</td><td>${fmt(T.Schenck.camera_days)}</td><td>${fmt(T.Umstead.camera_days)}</td></tr>
+      <tr><td>Years with data</td><td>${yrs("Schenck")}</td><td>${yrs("Umstead")}</td></tr>
+      <tr><td>People detections used in the model</td><td>${fmt(T.Schenck.human)}</td><td>${fmt(T.Umstead.human)}</td></tr>
+      ${rows}
+    </tbody></table>
+
+    <h2>How the numbers are made</h2>
+    <ul>
+      <li><b>Sites.</b> Camera locations changed names across years. Cameras that are all within ${D.meta.site_radius_m} m of each other, within the same park, are treated as one site, so a place is linked across years by its coordinates. A site-year is a site in the year its deployment began. Years are kept separate wherever change through time is the question.</li>
+      <li><b>Detections.</b> Every photo sequence is a separate detection. No waiting period is applied, so a species that lingers in front of a camera counts more than once (this is called activity intensity; filtering to independent events would give activity incidence).</li>
+      <li><b>Detection rate.</b> Detections divided by camera-days, times 100.</li>
+      <li><b>Naive occupancy.</b> The share of sites with a detection. On the map, a site’s value is the share of its sampled years with a detection. In the yearly chart it is the share of site-years sampled that year, with a Wilson 95% interval. Rate intervals come from resampling site-years 500 times.</li>
+      <li><b>Trends.</b> The overall trend is a count model (rate) or a logistic model (occupancy) on year, with camera-days accounted for and standard errors clustered by site. It is exploratory: different cameras were used in different years.</li>
+      <li><b>Activity curves.</b> Detection times by half hour, smoothed with a 45-minute bell-shaped window that wraps around midnight. The “night” percentage uses computed sunrise and sunset for each date, in local clock time with daylight saving.</li>
+      <li><b>People.</b> “Human non-staff” and “Human” sequences. Camera-trapper (staff) sequences, vehicles and domestic animals are not counted.</li>
+      <li><b>Human-activity models.</b> For each species, either a negative-binomial count model (rate) or a logistic model (occupancy, which also includes camera-days) on ln(1 + people per 100 camera-days). The scenarios multiply each camera’s recorded human rate (a quarter, half, twice, four times, or zero). A model is shown only when there are at least ${D.meta.min_detections_for_model} detections and ${D.meta.min_units_detected_for_model} sites or site-years with a detection (and, for occupancy, that many without).</li>
+    </ul>
+
+    <h2>Quality checks</h2>
+    <ul>
+      <li><b>Camera clocks.</b> Species with known daily rhythms act as clocks. Under correct local time, gray squirrel and wild turkey should rarely be recorded at night, and raccoon, opossum and skunk should rarely be recorded in daylight. The table shows the share by year. No year looks like a shifted clock, but 2016 is borderline and based on few detections. Four deployments with many night-time squirrel or turkey records were flagged for checking against images; no clock was changed or dropped.</li>
+      <li><b>Failed cameras.</b> ${q.failed_deployments} deployments of 14 days or more with no sequences of any kind (${fmt(q.failed_camera_days)} camera-days) were treated as failed and removed from effort.</li>
+      <li><b>Species-level records only.</b> Six sequences identified only to genus (flying squirrels) were left out of species counts, and three sequences with a date but no time of day were excluded.</li>
+      <li><b>Species names.</b> Names come from the project data (common names, checked against the recorded scientific names). They have not yet been reconciled against the Mammal Diversity Database.</li>
+    </ul>
+    <table><thead><tr><th>Year</th><th>Squirrel and turkey records</th><th>% at night</th><th>Raccoon, opossum, skunk records</th><th>% in daylight</th></tr></thead><tbody>${crow}</tbody></table>
+
+    <h2>What is missing or uncertain</h2>
+    <ul>
+      <li>${fmt(q.unmatched_rows)} sequences (${q.unmatched_names} deployment name) still have no deployment record, so they are left out.</li>
+      <li>${fmt(q.outside_window)} sequences have timestamps outside the start and end dates recorded for their deployment (for example, up to about a month before the recorded start date at several Umstead cameras in 2024), and are excluded. Those recorded dates may need checking.</li>
+      <li>River otter and striped skunk each have only one mapped detection, too few for a time-of-day pattern, a trend or a model. Wild turkey, flying squirrel and red fox also have few detections, so read their maps and curves as hints.</li>
+      <li>Naive occupancy near 100% (white-tailed deer, gray squirrel) leaves little to compare, and the occupancy model is not shown for such species.</li>
+      <li>Times are the cameras’ clocks, not adjusted for daylight saving.</li>
+      <li>The human-activity models show association only. People tend to be on trails; animals may use other places for reasons unrelated to people.</li>
+      <li>Camera locations are not shown. The colored layer is smoothed from positions rounded to about 100 m and kept inside the area covered by the real camera positions. No park boundary file was used, so a point near a park edge could sit slightly outside the true boundary.</li>
+      <li>Land cover (National Land Cover Database) has not yet been added.</li>
+    </ul>
+
+    <h2>Credits</h2>
+    <p>Species descriptions summarize pages from the North Carolina Wildlife Resources Commission (linked on each species). Photos are from Snapshot USA 2026 cameras. Basemap © OpenStreetMap contributors. Maps by Leaflet with Leaflet.heat; charts by Chart.js.</p>`;
+}
+
+/* ---------- control wiring ---------- */
+function setPressed(segId, val){ document.querySelectorAll("#"+segId+" button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.v===val)); }
+function bindSeg(segId, key){ document.querySelectorAll("#"+segId+" button").forEach(b=>b.addEventListener("click",()=>{ S[key]=b.dataset.v; refresh(); })); }
+bindSeg("seg-view","view"); bindSeg("seg-metric","metric"); bindSeg("seg-curve","curve"); bindSeg("seg-unit","unit");
+$("chk-humans").addEventListener("change",e=>{S.humans=e.target.checked; renderChart();});
+$("scen").addEventListener("input",e=>{S.scen=+e.target.value; refresh();});
+
+function setTab(tab){
+  S.tab=tab;
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab));
+  const isAbout=tab==="about";
+  $("view-main").hidden=isAbout; $("view-about").hidden=!isAbout;
+  if(isAbout){ document.documentElement.style.setProperty("--accent",cssVar("--both")); renderAbout(); return; }
+  document.documentElement.style.setProperty("--accent",`var(${TABS[tab].color})`);
+  S.years=new Set(yearsIn(tab));
+  map.invalidateSize(); fitToTab(); refresh();
+}
+function refresh(){
+  const m=modelFor(); const modelOk=m&&m.status==="ok";
+  if(!modelOk && S.view==="predicted") S.view="observed";
+  setPressed("seg-view",S.view); setPressed("seg-metric",S.metric); setPressed("seg-curve",S.curve); setPressed("seg-unit",S.unit);
+  const pb=document.querySelector('#seg-view button[data-v="predicted"]');
+  pb.disabled=!modelOk; pb.title = modelOk?"":"Not enough data to model this species in this view";
+  $("scenbox").hidden = S.view!=="predicted";
+  $("scen-lbl").textContent = "Scenario: "+SCEN_TXT[S.scen];
+  $("scen").value=S.scen;
+  $("metric-note").textContent = isRate() ? "Detections per 100 camera-days: how much a place is used." : "Naive occupancy: the share of sites (or years) with at least one detection.";
+  renderRail(); renderCard(); renderYears(); renderMap(); renderTrend(); renderChart(); renderModel();
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
+map.setView([35.835,-78.75],13);
+setTab("both");
+})();
+</script>
+</body>
+</html>
