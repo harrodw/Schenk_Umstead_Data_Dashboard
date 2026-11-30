@@ -1692,7 +1692,7 @@ function renderAbout(){
   const crow=Object.keys(ck).sort().map(y=>{const c=ck[y]; return `<tr><td>${y}</td><td>${c.diurnal_n}</td><td>${c.diurnal_night==null?"–":fmt(c.diurnal_night*100)+"%"}</td><td>${c.noct_n}</td><td>${c.noct_day==null?"–":fmt(c.noct_day*100)+"%"}</td></tr>`;}).join("");
   $("view-about").innerHTML=`
     <h2>What this website shows ${icon("white_tailed_deer")}</h2>
-    <p>Camera traps are motion-triggered cameras. This website summarizes what they recorded at two forests in Raleigh, so that rangers, students, researchers and visitors can see where each species is detected, when in the day it is active, how it has changed through the years, and how detections relate to the number of people recorded at the same cameras.</p>
+    <p>Camera traps are motion-triggered cameras. This website summarizes what they recorded at two forests in Raleigh, so that rangers, students, researchers and visitors can see where each species is detected, what time of day it is active, how it has changed through the years, which landcover types it selects, and how detections relate to the number of people recorded at the same cameras.</p>
     <p>Pick a place from the tabs at the top, pick a species from the photo strip, and use the year buttons and toggles to explore. The switch above the map changes the maps, trends and human-activity models between two measures of use:</p>
     <ul>
       <li><b>Detection rate</b>: photo sequences per 100 camera-days. It reflects how much a place is <em>used</em>, because the same animal can trigger a camera many times.</li>
@@ -1816,7 +1816,7 @@ function buildHome(){
     <div class="aboutsite">
       <div>
         <p>This website lets you explore what motion-triggered cameras recorded in Schenck Forest and William B. Umstead State Park, two forests in the Raleigh area. You can see where each animal was recorded, when in the day it is active, how it has changed through the years, and how it relates to the number of people the cameras recorded on the trails.</p>
-        <p class="small">Two measures are used throughout. <b>Detection rate</b> is the number of photo sequences per 100 camera-days (a camera-day is one camera recording for one day), and shows how much a place is used. <b>Naive occupancy</b> is the share of sites with at least one detection. The About tab explains the data, the methods and the caveats.</p>
+        <p class="small">Two measures are used throughout. <b>Detection rate</b> is the number of photo sequences per 100 camera-days (a camera-day is one camera recording for one day), and shows how much a place is used. <b>Naive occupancy</b> is the share of sites with at least one detection. The <b>>About Tab<b>> explains the data, the methods and the caveats.</p>
       </div>
       <ol class="usesteps">
         <li><b>Choose a place.</b> Pick Both sites, Schenck Forest or Umstead State Park from the tabs.</li>
