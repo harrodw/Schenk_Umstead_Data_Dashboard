@@ -2,7 +2,7 @@
 
 An interactive website showing what motion-triggered cameras recorded in two forests in the Raleigh, North Carolina area: where each animal turns up, when in the day it is active, how it has changed through the years, and how it relates to the number of people recorded on the trails, to tree canopy and to land cover.
 
-**Live site:** `[add the GitHub Pages address here, for example https://your-username.github.io/your-repository/]`
+**Live site:** `https://github.com/harrodw/Schenk_Umstead_Data_Dashboard`
 
 The whole website is one file, `index.html`. It needs no installation and no server. Only the map backgrounds need an internet connection.
 
