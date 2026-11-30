@@ -12,10 +12,12 @@ The whole website is one file, `index.html`. It needs no installation and no ser
 - **Both sites, Schenck Forest and Umstead State Park** are the working pages. Pick an animal from the photo strip and explore:
   - **A heat map** of where the animal was recorded. Camera positions are not shown. Choose a street, topographic or aerial background, switch the park outlines on or off, and choose which years to include.
   - **Two map layers** from the National Land Cover Database, land cover and tree canopy, with an opacity slider and a switch for the heat layer.
-  - **Two measures,** detection rate and naive occupancy (explained below), and a **Time of day** switch for all times, day only or night only.
+  - **Two questions** for every animal, "How many did we detect at each site?" and "Where did we see at least one?" (each with its statistical name underneath), a **Time of day** switch for all times, day only or night only, and a **data-strength badge** that shows how much evidence there is for each animal.
   - **A yearly chart,** a **daily activity chart** (with an option to compare two animals), and three short tests: do people, tree canopy or land cover type relate to where an animal is detected?
   - **Downloads and sharing:** a CSV of each animal's yearly numbers, a printable one-page sheet per animal, and a "Copy link" button. The address in your browser changes as you explore, so any view can be shared.
-- **About** has the full methods, quality checks, caveats and credits.
+- **About** has the full methods, quality checks, caveats, credits and a glossary that explains the terms in plain language. The working pages also have a "What do these words mean?" panel and short explanations when you hover over the switches.
+- **English and Spanish.** Use the language buttons at the top right, or add `#es` to the web address to open the Spanish version (for example `https://your-address/#es`). Spanish is also chosen automatically when a visitor's browser is set to Spanish. Downloads and printed sheets follow the chosen language.
+- **Accessible charts and map.** Every chart has a table version, and the map has a text version that says which part of each park an animal was detected in, with a table of the numbers. The page has skip links, keyboard-friendly tabs, spoken updates when the view changes, and reduced motion for people who ask for it. It passes automated accessibility checks (axe-core, WCAG 2.1 A and AA rules); it has not yet been tested with screen-reader users.
 
 ## The data
 
@@ -28,8 +30,8 @@ The whole website is one file, `index.html`. It needs no installation and no ser
 
 - **Sites.** Cameras within 50 m of each other in the same park are treated as one site, so a place can be followed across years.
 - **Detections.** Each photo sequence counts as one detection, with no waiting period between detections of the same animal.
-- **Detection rate** is detections per 100 camera-days (one camera recording for one day). It shows how much a place is used.
-- **Naive occupancy** is the share of sites (or site-years) with at least one detection. It does not correct for animals that were present but not detected.
+- **"How many did we detect at each site?"** is answered by the detection rate: detections per 100 camera-days (one camera recording for one day). It shows how much a place is used.
+- **"Where did we see at least one?"** is answered by naive occupancy: the share of sites (or site-years) with at least one detection. It does not correct for animals that were present but not detected.
 - **Day and night** use sunrise and sunset computed for Raleigh on each date.
 - **Tests** use count models (negative binomial) for detection rate and yes-or-no models (logistic) for occupancy, and are repeated with people and with each camera's position on the map taken into account. Tree canopy and land cover are measured within 250 m of each site from the 2021 maps.
 
@@ -51,12 +53,22 @@ The About tab has the complete list of caveats and quality checks.
 | Camera-trap records | Schenck Forest (NC State University College of Natural Resources) and William B. Umstead State Park (NC State Parks), including years run under Snapshot USA |
 | Species photos | Snapshot USA 2026 camera traps `[individual photographer credits to be added]` |
 | Species descriptions | North Carolina Wildlife Resources Commission, summarized in our own words, with links on each animal |
-| Land cover map | Annual National Land Cover Database (NLCD) Collection 1 (version 1.2) Land Cover, 2021, U.S. Geological Survey |
-| Tree canopy map | NLCD Tree Canopy Cover, 2021, USDA Forest Service, distributed by the Multi-Resolution Land Characteristics Consortium |
+| Land cover map | U.S. Geological Survey, Annual NLCD Collection 1 (ver. 1.2), Land Cover product, 2021 (full citation below) |
+| Tree canopy map | USDA Forest Service, NLCD Tree Canopy Cover, 2021, distributed by the Multi-Resolution Land Characteristics Consortium (full citation below) |
 | Umstead State Park outline | NC State Parks boundary data |
 | Schenck Forest outline | Traced from a 2009 map by Mohamed Awad (NR-531 course data) supplied by the project team |
-| Background maps | U.S. Geological Survey (topographic and aerial) and OpenStreetMap contributors (street) |
+| Background maps | U.S. Geological Survey (topographic and aerial) and OpenStreetMap contributors (street; full citation below) |
 | Software | Leaflet 1.9.4 and Leaflet.heat 1.0.1 (Volodymyr Agafonkin and contributors, BSD licenses), Chart.js 4.4.1 (MIT license) |
+
+## Full citations
+
+- U.S. Geological Survey, 2024, Annual NLCD Collection 1 Science Products (ver. 1.2, June 2026), Land Cover product, 2021: U.S. Geological Survey data release, https://doi.org/10.5066/P94UXNTS.
+- U.S. Department of Agriculture, Forest Service, National Land Cover Database (NLCD) Tree Canopy Cover, conterminous United States, 2021 (file label Annual_NLCD_TCC_2021_CU_C1V2): Forest Service Geospatial Office, distributed by the Multi-Resolution Land Characteristics Consortium, https://www.mrlc.gov/data/type/nlcd-tree-canopy-cover.
+- OpenStreetMap contributors. OpenStreetMap database [PostgreSQL via API]. OpenStreetMap Foundation: Cambridge, UK; 2026 [cited 30 Nov 2026]. © OpenStreetMap contributors. Available under the Open Database Licence from: openstreetmap.org.
+
+## Privacy
+
+This website does not use cookies, analytics or tracking, and it stores nothing in your browser. The map backgrounds come from the U.S. Geological Survey and OpenStreetMap, which see your IP address when your browser asks them for map tiles, as any web map would. The service that hosts the website can see it too.
 
 ## Using this site and citing it
 
@@ -67,4 +79,4 @@ The About tab has the complete list of caveats and quality checks.
 
 ## About this repository
 
-This repository holds the finished website (`index.html`) and this file. The raw camera records and the data-processing scripts are not included. To update the site, replace `index.html`.
+This repository holds the finished website (`index.html`), two small image files that go with it (`apple-touch-icon.png` for phone home screens and `social-preview.png`, the card shown when the link is shared), and this file. The raw camera records and the data-processing scripts are not included. To update the site, replace `index.html`.
