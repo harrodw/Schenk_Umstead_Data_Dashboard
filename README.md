@@ -2,7 +2,7 @@
 
 An interactive website showing what motion-triggered cameras recorded in two forests in the Raleigh, North Carolina area: where each animal turns up, when in the day it is active, how it has changed through the years, and how it relates to the number of people recorded on the trails, to tree canopy and to land cover.
 
-**Live site:** `https://github.com/harrodw/Schenk_Umstead_Data_Dashboard`
+**Live site:** `[add the GitHub Pages address here, for example https://your-username.github.io/your-repository/]`
 
 The whole website is one file, `index.html`. It needs no installation and no server. Only the map backgrounds need an internet connection.
 
@@ -10,10 +10,10 @@ The whole website is one file, `index.html`. It needs no installation and no ser
 
 - **Home** introduces the study, the two forests, how camera traps work, and the 12 animals.
 - **Both sites, Schenck Forest and Umstead State Park** are the working pages. Pick an animal from the photo strip and explore:
-  - **A heat map** of where the animal was recorded. Camera positions are not shown. Choose a street, topographic or aerial background, switch the park outlines on or off, and choose which years to include.
+  - **A heat map** of where the animal was recorded, with dots for the camera sites underneath it, so you can see where cameras were and where they were not (an optional shaded "sampled area" shows the ground within 250 m of a camera). Choose a street, topographic or aerial background, switch the park outlines on or off, and choose which years to include.
   - **Two map layers** from the National Land Cover Database, land cover and tree canopy, with an opacity slider and a switch for the heat layer.
   - **Two questions** for every animal, "How many did we detect at each site?" and "Where did we see at least one?" (each with its statistical name underneath), a **Time of day** switch for all times, day only or night only, and a **data-strength badge** that shows how much evidence there is for each animal.
-  - **A yearly chart,** a **daily activity chart** (with an option to compare two animals), and three short tests: do people, tree canopy or land cover type relate to where an animal is detected?
+  - **A yearly chart** with error bars (a 95% interval, left off for years with too few cameras) and a **daily activity chart**. Both charts can show a second animal next to the first (the choice applies to both and is kept in the shared link), and a **one-glance summary** with icons that shows whether people, tree canopy or forest type are linked to where the animal is found. The numbers behind the summary are under "For researchers".
   - **Downloads and sharing:** a CSV of each animal's yearly numbers, a printable one-page sheet per animal, and a "Copy link" button. The address in your browser changes as you explore, so any view can be shared.
 - **About** has the full methods, quality checks, caveats, credits and a glossary that explains the terms in plain language. The working pages also have a "What do these words mean?" panel and short explanations when you hover over the switches.
 - **English and Spanish.** Use the language buttons at the top right, or add `#es` to the web address to open the Spanish version (for example `https://your-address/#es`). Spanish is also chosen automatically when a visitor's browser is set to Spanish. Downloads and printed sheets follow the chosen language.
@@ -40,7 +40,7 @@ The whole website is one file, `index.html`. It needs no installation and no ser
 - **Association, not cause.** The tests show whether two things go together, not why. Many animals and groups are tested, so some patterns will look clear by chance. Treat the results as exploratory.
 - **The land cover and tree canopy maps are from 2021 only,** but the cameras ran from 2013 to 2026. They are used for every survey year.
 - **The park outlines are not all equally exact.** The Umstead outline is NC State Parks boundary data. The Schenck Forest outline was traced from a 2009 map and fitted to the camera sites, so it is approximate.
-- **Camera positions are protected.** The heat map uses positions rounded to about 100 m and kept inside the park outlines, and individual camera locations are not shown.
+- **Camera positions are rounded.** Camera sites are drawn as dots at positions rounded to about 100 m and kept inside the park outlines, so a dot can be up to about 100 m from the real camera.
 - **Rare animals** (river otter, striped skunk, and to a lesser degree wild turkey, flying squirrel and red fox) have too few detections for reliable patterns.
 
 The About tab has the complete list of caveats and quality checks.

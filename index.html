@@ -1068,7 +1068,9 @@ details.tech summary{cursor:pointer;color:var(--accent);font-weight:600}
   <section class="trend">
     <h3 id="trend-title">How has it changed through time?</h3>
     <p class="stat" id="trend-stat"></p>
-    <div class="controls"><label><input type="checkbox" id="chk-err" checked> <span class="lbl">Show error bars (95% interval)</span></label></div>
+    <div class="controls"><label><input type="checkbox" id="chk-err" checked> <span class="lbl">Show error bars (95% interval)</span></label>
+      <span class="cmpwrap"><label class="lbl" for="sel-cmp2">Compare with another animal</label><select id="sel-cmp2"></select></span>
+      <label id="same-wrap" hidden><input type="checkbox" id="chk-same"> <span class="lbl">Use one scale for both animals</span></label></div>
     <div class="chartbox tall"><canvas id="tchart" role="img" aria-label="Change through the years" aria-describedby="trend-note"></canvas></div>
     <p class="note" id="trend-note"></p>
     <details class="help chartdata" id="trend-data"><summary>Show this chart as a table</summary><div id="trend-data-body"></div></details>
@@ -1395,6 +1397,7 @@ STATIC_ES.push(...[["#skip-main", {"h": "Saltar al contenido principal"}], ["#sk
 STATIC_ES.push(...[["#tchart", {"aria": "Cambio a lo largo de los años"}], ["#chart", {"aria": "Hora del día de las detecciones"}], ["#trend-title", {"h": "¿Cómo ha cambiado a lo largo del tiempo?"}], ["#seg-metric button[data-v=rate]", {"h": "<span class=\"q\">¿Cuántos detectamos en cada sitio?</span><span class=\"stat\">Tasa de detección: detecciones por cada 100 días-cámara</span>"}], ["#seg-metric button[data-v=occ]", {"h": "<span class=\"q\">¿Dónde vimos al menos uno?</span><span class=\"stat\">Ocupación ingenua: la proporción de sitios con al menos una detección</span>"}]]);
 STATIC_ES.push(...[["#research > summary", {"h": "Para investigadores: los números detrás de esto"}], ["#chk-sites + .lbl", {"h": "Sitios de cámara"}], ["#chk-area + .lbl", {"h": "Área muestreada (250 m alrededor de las cámaras)"}], ["#chk-err + .lbl", {"h": "Mostrar barras de error (intervalo del 95%)"}]]);
 STATIC_ES.push(...[["#info-title", {"h": "¿Qué se relaciona con los lugares donde hay animales? <span class=\"hi\" id=\"ic-info\"></span>"}]]);
+STATIC_ES.push(...[["label[for=sel-cmp2]", {"h": "Comparar con otro animal"}], ["#chk-same + .lbl", {"h": "Usar una sola escala para ambos animales"}]]);
 function elOf(sel){ if(sel.startsWith("prev:")){ const e=document.querySelector(sel.slice(5)); return e&&e.previousElementSibling; } return document.querySelector(sel); }
 function applyStatic(){
   for(const [sel,o] of STATIC_ES){ const e=elOf(sel); if(!e) continue;
@@ -1442,7 +1445,7 @@ const TABS = {schenck:{locs:["Schenck"],model:"Schenck",name:"Schenck Forest",co
 const PERIOD_TXT = {get all(){return LS("all times of day","todas las horas del día");}, get day(){return LS("daytime detections only","solo detecciones diurnas");}, get night(){return LS("night-time detections only","solo detecciones nocturnas");}};
 const SCEN = [0,0.25,0.5,1,2,4];
 const SCEN_ROW = new Proxy([], {get:(t,i)=>LS(["No people","¼ as many","½ as many","As observed","2× as many","4× as many"],["Sin personas","¼ de las registradas","½ de las registradas","Como se registraron","2 veces más","4 veces más"])[i]});
-const S = {layer:"none", sitesOn:true, areaOn:false, err:true, heatOn:true, op:0.7, cmp:"", period:"all", base:(location.protocol==="http:"||location.protocol==="https:")?"street":"topo", tab:"both", sp:"white_tailed_deer", years:new Set(), view:"observed", metric:"rate", scen:3, unit:"site", curve:"curve", humans:false};
+const S = {same:false, layer:"none", sitesOn:true, areaOn:false, err:true, heatOn:true, op:0.7, cmp:"", period:"all", base:(location.protocol==="http:"||location.protocol==="https:")?"street":"topo", tab:"both", sp:"white_tailed_deer", years:new Set(), view:"observed", metric:"rate", scen:3, unit:"site", curve:"curve", humans:false};
 const $ = id => document.getElementById(id);
 const pl = (n,w,ws)=> n===1?w:(ws||w+"s");
 const fmt = (n,d=0)=>Number(n).toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
@@ -1474,7 +1477,7 @@ function siteStats(tab, sp, years){
   return out;
 }
 function modelFor(){ const src=S.period==="all"?D.models:D.models_p[S.period]; const m=src[TABS[S.tab].model][S.sp]; return m?m[S.unit][S.metric]:null; }
-function trendFor(){ const src=S.period==="all"?D.trends:D.trends_p[S.period]; return (src[TABS[S.tab].model]||{})[S.sp]; }
+function trendFor(){ return trendOf(S.sp); }
 function predRate(m, loc, hr, k){
   let eta=m.b0+m.b_h*Math.log1p(k*hr);
   if(loc==="Umstead") eta+=m.b_umstead||0;
@@ -1642,63 +1645,81 @@ function renderYears(){
 }
 
 /* ---------- change through time ---------- */
-const errBarsPlugin = {id:"errbars", beforeDatasetsDraw(chart){     // vertical 95% interval lines with small caps
+const errBarsPlugin = {id:"errbars", beforeDatasetsDraw(chart){     // vertical 95% interval lines with small caps, for one or two animals
   const o=chart.options.plugins.errbars; if(!o || !o.on) return;
-  const {ctx,chartArea,scales:{x,y}}=chart; ctx.save(); ctx.beginPath(); ctx.rect(chartArea.left,chartArea.top,chartArea.width,chartArea.height); ctx.clip();
-  ctx.strokeStyle=o.color; ctx.fillStyle=o.color; ctx.lineWidth=1.8; ctx.beginPath();
-  o.years.forEach((yr,i)=>{ const lo=o.loA[i], hi=o.hiA[i]; if(lo==null||hi==null) return; const px=x.getPixelForValue(yr);
-    const yLo=y.getPixelForValue(Math.max(lo,y.min)), yHi=y.getPixelForValue(Math.min(hi,y.max));
-    ctx.moveTo(px,yLo); ctx.lineTo(px,yHi); ctx.moveTo(px-4,yLo); ctx.lineTo(px+4,yLo);
-    if(hi<=y.max){ ctx.moveTo(px-4,yHi); ctx.lineTo(px+4,yHi); } });
-  ctx.stroke();
-  o.years.forEach((yr,i)=>{ const hi=o.hiA[i]; if(hi!=null && hi>y.max){ const px=x.getPixelForValue(yr), t=chartArea.top; ctx.beginPath(); ctx.moveTo(px-4,t+7); ctx.lineTo(px+4,t+7); ctx.lineTo(px,t); ctx.closePath(); ctx.fill(); } });   // the interval continues above the chart
+  const {ctx,chartArea,scales}=chart; ctx.save(); ctx.beginPath(); ctx.rect(chartArea.left,chartArea.top,chartArea.width,chartArea.height); ctx.clip();
+  for(const se of o.series){
+    const x=scales.x, y=scales[se.axis]; ctx.strokeStyle=se.color; ctx.fillStyle=se.color; ctx.lineWidth=1.8; ctx.beginPath();
+    se.years.forEach((yr,i)=>{ const lo=se.loA[i], hi=se.hiA[i]; if(lo==null||hi==null) return; const px=x.getPixelForValue(yr)+se.dx;
+      const yLo=y.getPixelForValue(Math.max(lo,y.min)), yHi=y.getPixelForValue(Math.min(hi,y.max));
+      ctx.moveTo(px,yLo); ctx.lineTo(px,yHi); ctx.moveTo(px-4,yLo); ctx.lineTo(px+4,yLo);
+      if(hi<=y.max){ ctx.moveTo(px-4,yHi); ctx.lineTo(px+4,yHi); } });
+    ctx.stroke();
+    se.years.forEach((yr,i)=>{ const hi=se.hiA[i]; if(hi!=null && hi>y.max){ const px=x.getPixelForValue(yr)+se.dx, t=chartArea.top; ctx.beginPath(); ctx.moveTo(px-4,t+7); ctx.lineTo(px+4,t+7); ctx.lineTo(px,t); ctx.closePath(); ctx.fill(); } });   // the interval continues above the chart
+  }
   ctx.restore(); }};
 let tchart=null;
+function trendOf(key){ const src=S.period==="all"?D.trends:D.trends_p[S.period]; return (src[TABS[S.tab].model]||{})[key]; }
+function trendSentence(sl,rate,whoEn,whoEs){
+  const ch=(sl.per_year-1)*100, clo=(sl.lo-1)*100, chi=(sl.hi-1)*100, clear=sl.lo>1||sl.hi<1;
+  return rate
+    ? LS(`Overall trend${whoEn?" for "+whoEn:""}: ${pc(ch,1)} per year (95% CI ${pc(clo,1)} to ${pc(chi,1)}), ${clear?"a clear trend":"no clear trend"}. `,`Tendencia general${whoEs?" para "+whoEs:""}: ${pc(ch,1)} por año (IC del 95% ${pc(clo,1)} a ${pc(chi,1)}), ${clear?"una tendencia clara":"sin una tendencia clara"}. `)
+    : LS(`Overall trend${whoEn?" for "+whoEn:""}: the odds that a site has a detection ${ch<0?"fall":"rise"} by ${fmt(Math.abs(ch),1)}% per year (95% CI ${pc(clo,1)} to ${pc(chi,1)}), ${clear?"a clear trend":"no clear trend"}. `,`Tendencia general${whoEs?" para "+whoEs:""}: las probabilidades relativas (odds) de que un sitio tenga una detección ${ch<0?"disminuyen":"aumentan"} un ${fmt(Math.abs(ch),1)}% por año (IC del 95% ${pc(clo,1)} a ${pc(chi,1)}), ${clear?"una tendencia clara":"sin una tendencia clara"}. `);
+}
 function renderTrend(){
-  const tr=trendFor(), sp=SPK[S.sp];
-  const col=cssVar(TABS[S.tab].color)||cssVar("--both"), ink=cssVar("--ink-2"), grid=cssVar("--rule"), paper=cssVar("--paper");
-  const rate=isRate();
-  const v=(rate?tr.rate:tr.occ.map(x=>x*100));
-  const y0=Math.min(...tr.years), y1=Math.max(...tr.years);
+  const sp=SPK[S.sp], tr=trendOf(S.sp), rate=isRate();
+  const cmpKey=(S.cmp && S.cmp!==S.sp && SPK[S.cmp]) ? S.cmp : "", tr2=cmpKey?trendOf(cmpKey):null, sp2=cmpKey?SPK[cmpKey]:null;
+  const col=cssVar(TABS[S.tab].color)||cssVar("--both"), col2=cssVar("--cmp")||"#c4691a", ink=cssVar("--ink-2"), grid=cssVar("--rule"), paper=cssVar("--paper");
+  const yrs=[...tr.years,...(tr2?tr2.years:[])], y0=Math.min(...yrs), y1=Math.max(...yrs);
   const all=[]; for(let y=y0;y<=y1;y++) all.push(y);          // every calendar year, so gaps show as gaps
-  const idx=Object.fromEntries(tr.years.map((y,i)=>[y,i]));
-  const pts=a=>all.map(y=>({x:y,y:(y in idx)?a[idx[y]]:null}));
-  const low=all.map(y=>(y in idx)&&tr.n[idx[y]]<8);
-  const loV=rate?tr.rate_lo:tr.occ_lo.map(x=>x*100), hiV=rate?tr.rate_hi:tr.occ_hi.map(x=>x*100);
-  const loA=all.map(y=>(y in idx)&&tr.n[idx[y]]>=8?loV[idx[y]]:null), hiA=all.map(y=>(y in idx)&&tr.n[idx[y]]>=8?hiV[idx[y]]:null);   // no interval for years with fewer than 8 camera sites: it would look too sure
-  const topV=Math.max(...v,0), yMax=Math.max(topV*1.15, Math.min(Math.max(...hiA.filter(x=>x!=null),0), topV*2));     // room for most of the interval lines, but not so much that rare animals look flat
+  const mk=(t,color,dx)=>{ const v=rate?t.rate:t.occ.map(x=>x*100), loV=rate?t.rate_lo:t.occ_lo.map(x=>x*100), hiV=rate?t.rate_hi:t.occ_hi.map(x=>x*100), idx=Object.fromEntries(t.years.map((y,i)=>[y,i]));
+    const ok=y=>(y in idx)&&t.n[idx[y]]>=8;      // no interval for years with fewer than 8 camera sites: it would look too sure
+    const loA=all.map(y=>ok(y)?loV[idx[y]]:null), hiA=all.map(y=>ok(y)?hiV[idx[y]]:null), top=Math.max(...v,0);
+    return {t,color,dx,idx,loA,hiA,pts:all.map(y=>({x:y,y:(y in idx)?v[idx[y]]:null})),low:all.map(y=>(y in idx)&&t.n[idx[y]]<8),
+            yMax:Math.max(top*1.15, Math.min(Math.max(...hiA.filter(x=>x!=null),0), top*2))};   // room for most of the interval lines, but not so much that rare animals look flat
+  };
+  const A=mk(tr,col,tr2?-4:0), B=tr2?mk(tr2,col2,4):null, shared=!B||S.same;
+  const yMax=shared&&B?Math.max(A.yMax,B.yMax):A.yMax, yMax2=B?B.yMax:0;
+  const unitL=rate?LS("Detections per 100 camera-days","Detecciones por cada 100 días-cámara"):LS("Sites with a detection (%)","Sitios con una detección (%)");
+  const tick=x=>rate?Number(x.toFixed(1)):Number(x.toFixed(1))+"%";
+  const dset=(se,label,axis)=>({label,data:se.pts,borderColor:se.color,backgroundColor:se.color,borderWidth:2.5,tension:0,spanGaps:false,pointRadius:5,pointBorderWidth:2,pointBackgroundColor:se.low.map(l=>l?paper:se.color),pointBorderColor:se.color,yAxisID:axis});
+  const datasets=[dset(A,B?SN(sp):(rate?LS("Detections per 100 camera-days","Detecciones por cada 100 días-cámara"):LS("Naive occupancy (%)","Ocupación ingenua (%)")),"y")];
+  if(B) datasets.push(dset(B,SN(sp2),shared?"y":"y2"));
+  const seriesOf=c=>c.datasetIndex===0?A:B;
+  const scales={x:{type:"linear",min:y0-1,max:y1+1,
+      ticks:{color:ink,stepSize:1,maxRotation:0,callback:function(x){ const step=this.chart.width<520?2:1; return (Number.isInteger(x)&&(x-y0)%step===0)?String(x):""; }},
+      grid:{display:true,color:grid},title:{display:true,text:LS("Year (the year each deployment began)","Año (el año en que comenzó cada despliegue)"),color:ink}},
+    y:{beginAtZero:true,suggestedMax:yMax,max:(rate||yMax<95)?undefined:100,ticks:{color:B&&!shared?col:ink,callback:tick},grid:{color:grid},
+       title:{display:true,text:B&&!shared?SN(sp)+": "+unitL:unitL,color:B&&!shared?col:ink}}};
+  if(B&&!shared) scales.y2={position:"right",beginAtZero:true,suggestedMax:yMax2,max:(rate||yMax2<95)?undefined:100,ticks:{color:col2,callback:tick},grid:{drawOnChartArea:false},title:{display:true,text:SN(sp2)+": "+unitL,color:col2}};
   if(tchart) tchart.destroy();
-  tchart=new Chart($("tchart"),{type:"line",data:{datasets:[
-    {label:rate?LS("Detections per 100 camera-days","Detecciones por cada 100 días-cámara"):LS("Naive occupancy (%)","Ocupación ingenua (%)"),data:pts(v),borderColor:col,backgroundColor:col,borderWidth:2.5,tension:0,spanGaps:false,
-     pointRadius:5,pointBorderWidth:2,pointBackgroundColor:low.map(l=>l?paper:col),pointBorderColor:col}]},
+  tchart=new Chart($("tchart"),{type:"line",data:{datasets},
     options:{responsive:true,maintainAspectRatio:false,animation:false,
-      plugins:{legend:{display:false},errbars:{on:S.err,loA,hiA,years:all,color:col},tooltip:{filter:i=>i.parsed.y!=null,callbacks:{
-        title:i=>LS("Year ","Año ")+i[0].parsed.x,
-        label:c=>rate?LS(`${c.parsed.y.toFixed(1)} per 100 camera-days`,`${c.parsed.y.toFixed(1)} por cada 100 días-cámara`):LS(`${c.parsed.y.toFixed(0)}% of sites`,`${c.parsed.y.toFixed(0)}% de los sitios`),
-        afterLabel:c=>{const j=idx[all[c.dataIndex]], f=x=>rate?x.toFixed(1):x.toFixed(0)+"%", out=[];
-          if(S.err) out.push(loA[c.dataIndex]==null ? LS("95% interval: not shown (too few camera sites)","Intervalo del 95%: no se muestra (muy pocos sitios de cámara)") : LS(`95% interval: ${f(loA[c.dataIndex])} to ${f(hiA[c.dataIndex])}`,`Intervalo del 95%: ${f(loA[c.dataIndex])} a ${f(hiA[c.dataIndex])}`));
-          out.push(LS(`${fmt(tr.det[j])} detections at ${tr.n[j]} camera sites`,`${fmt(tr.det[j])} detecciones en ${tr.n[j]} sitios de cámara`)+(tr.n[j]<8?LS(" (few camera sites: read with care)"," (pocos sitios de cámara: léelo con cuidado)"):"")); return out;}}}},
-      scales:{x:{type:"linear",min:y0-1,max:y1+1,
-                 ticks:{color:ink,stepSize:1,maxRotation:0,callback:function(x){ const step=this.chart.width<520?2:1; return (Number.isInteger(x)&&(x-y0)%step===0)?String(x):""; }},
-                 grid:{display:true,color:grid},title:{display:true,text:LS("Year (the year each deployment began)","Año (el año en que comenzó cada despliegue)"),color:ink}},
-              y:{beginAtZero:true,suggestedMax:yMax,max:(rate||yMax<95)?undefined:100,ticks:{color:ink,callback:x=>rate?Number(x.toFixed(1)):Number(x.toFixed(1))+"%"},grid:{color:grid},
-                 title:{display:true,text:rate?LS("Detections per 100 camera-days","Detecciones por cada 100 días-cámara"):LS("Sites with a detection (%)","Sitios con una detección (%)"),color:ink}}}},plugins:[errBarsPlugin]});
-  const total=tr.det.reduce((a,b)=>a+b,0);
-  const sl = rate?tr.slope_rate:tr.slope_occ;
-  const gaps=all.filter(y=>!(y in idx));
+      plugins:{legend:{display:!!B,labels:{color:ink}},
+        errbars:{on:S.err,series:[{years:all,loA:A.loA,hiA:A.hiA,color:col,dx:A.dx,axis:"y"}].concat(B?[{years:all,loA:B.loA,hiA:B.hiA,color:col2,dx:B.dx,axis:shared?"y":"y2"}]:[])},
+        tooltip:{filter:i=>i.parsed.y!=null,callbacks:{
+          title:i=>LS("Year ","Año ")+i[0].parsed.x,
+          label:c=>{ const v=rate?LS(`${c.parsed.y.toFixed(1)} per 100 camera-days`,`${c.parsed.y.toFixed(1)} por cada 100 días-cámara`):LS(`${c.parsed.y.toFixed(0)}% of sites`,`${c.parsed.y.toFixed(0)}% de los sitios`); return B?`${c.dataset.label}: ${v}`:v; },
+          afterLabel:c=>{ const se=seriesOf(c), j=se.idx[all[c.dataIndex]], f=x=>rate?x.toFixed(1):x.toFixed(0)+"%", out=[], lo=se.loA[c.dataIndex], hi=se.hiA[c.dataIndex];
+            if(S.err) out.push(lo==null ? LS("95% interval: not shown (too few camera sites)","Intervalo del 95%: no se muestra (muy pocos sitios de cámara)") : LS(`95% interval: ${f(lo)} to ${f(hi)}`,`Intervalo del 95%: ${f(lo)} a ${f(hi)}`));
+            out.push(LS(`${fmt(se.t.det[j])} detections at ${se.t.n[j]} camera sites`,`${fmt(se.t.det[j])} detecciones en ${se.t.n[j]} sitios de cámara`)+(se.t.n[j]<8?LS(" (few camera sites: read with care)"," (pocos sitios de cámara: léelo con cuidado)"):"")); return out; }}}},
+      scales},plugins:[errBarsPlugin]});
+  $("same-wrap").hidden=!B;
+  const total=tr.det.reduce((a,b)=>a+b,0), sl=rate?tr.slope_rate:tr.slope_occ, gaps=all.filter(y=>!(y in A.idx));
   let txt = LS(`Each point is one year. Hollow points are based on fewer than 8 camera sites that year. ${S.err?"The vertical lines show how uncertain each year’s value is (a 95% interval). They are left off hollow points, where so few cameras would make them misleading. ":""}${gaps.length?"No cameras ran in "+andList(gaps)+", so the line breaks there. ":""}The map’s year buttons do not change this chart. `,`Cada punto es un año. Los puntos huecos se basan en menos de 8 sitios de cámara ese año. ${S.err?"Las líneas verticales muestran cuánta incertidumbre tiene el valor de cada año (un intervalo del 95%). Se omiten en los puntos huecos, donde tan pocas cámaras las harían engañosas. ":""}${gaps.length?"No hubo cámaras funcionando en "+andList(gaps)+", por eso la línea se interrumpe ahí. ":""}Los botones de años del mapa no cambian este gráfico. `);
   if(total===0) txt = LS("No detections with a mapped camera, so there is nothing to chart. ","No hay detecciones con una cámara ubicada en el mapa, así que no hay nada que graficar. ");
-  else if(sl){
-    const ch=(sl.per_year-1)*100, clo=(sl.lo-1)*100, chi=(sl.hi-1)*100;
-    const clear = sl.lo>1 || sl.hi<1;
-    txt += rate ? LS(`Overall trend: ${pc(ch,1)} per year (95% CI ${pc(clo,1)} to ${pc(chi,1)}), ${clear?"a clear trend":"no clear trend"}. `,`Tendencia general: ${pc(ch,1)} por año (IC del 95% ${pc(clo,1)} a ${pc(chi,1)}), ${clear?"una tendencia clara":"sin una tendencia clara"}. `)
-                : LS(`Overall trend: the odds that a site has a detection ${ch<0?"fall":"rise"} by ${fmt(Math.abs(ch),1)}% per year (95% CI ${pc(clo,1)} to ${pc(chi,1)}), ${clear?"a clear trend":"no clear trend"}. `,`Tendencia general: las probabilidades relativas (odds) de que un sitio tenga una detección ${ch<0?"disminuyen":"aumentan"} un ${fmt(Math.abs(ch),1)}% por año (IC del 95% ${pc(clo,1)} a ${pc(chi,1)}), ${clear?"una tendencia clara":"sin una tendencia clara"}. `);
+  else {
+    if(B) txt += shared ? LS(`The orange line is ${nm(sp2)}, on the same scale. `,`La línea naranja corresponde a ${G(sp2,"el","la")} ${nm(sp2)}, en la misma escala. `)
+                        : LS(`The orange line is ${nm(sp2)}, with its own scale on the right, so you can compare the ups and downs but not the sizes. `,`La línea naranja corresponde a ${G(sp2,"el","la")} ${nm(sp2)}, con su propia escala a la derecha, así que se pueden comparar los altibajos pero no los tamaños. `);
+    txt += sl ? trendSentence(sl,rate,B?nm(sp):"",B?G(sp,"el","la")+" "+nm(sp):"") : LS("Too few detections or years to estimate an overall trend. ","Hay muy pocas detecciones o años para estimar una tendencia general. ");
+    if(B){ const sl2=rate?tr2.slope_rate:tr2.slope_occ; txt += sl2 ? trendSentence(sl2,rate,nm(sp2),G(sp2,"el","la")+" "+nm(sp2)) : LS(`Too few detections or years to estimate an overall trend for ${nm(sp2)}. `,`Hay muy pocas detecciones o años para estimar una tendencia general para ${G(sp2,"el","la")} ${nm(sp2)}. `); }
     txt += LS("Different cameras were used in different years, so treat trends as exploratory.","Se usaron cámaras distintas en años distintos, así que hay que tomar las tendencias como exploratorias.");
-  } else txt += LS("Too few detections or years to estimate an overall trend.","Hay muy pocas detecciones o años para estimar una tendencia general.");
+  }
   $("trend-note").textContent=txt;
   $("trend-title").innerHTML = LS(`${rate?`How many ${PLU(sp)} did we detect each year?`:`What share of sites had at least one ${nm(sp)} each year?`}${S.period==="all"?"":" ("+(S.period==="day"?"daytime":"night-time")+" detections only)"} <span class="hi">${icon(S.sp)}</span>`,`${rate?`¿Cuánt${G(sp,"os","as")} ${PLU(sp)} detectamos cada año?`:`¿Qué proporción de sitios tuvo al menos ${G(sp,"un","una")} ${nm(sp)} cada año?`}${S.period==="all"?"":" ("+(S.period==="day"?"solo detecciones diurnas":"solo detecciones nocturnas")+")"} <span class="hi">${icon(S.sp)}</span>`);
-  $("trend-stat").textContent = rate ? LS("Detection rate: the number of detections per 100 camera-days, year by year.","Tasa de detección: el número de detecciones por cada 100 días-cámara, año por año.") : LS("Naive occupancy: the share of sites with at least one detection, year by year.","Ocupación ingenua: la proporción de sitios con al menos una detección, año por año.");
+  $("trend-stat").textContent = (rate ? LS("Detection rate: the number of detections per 100 camera-days, year by year.","Tasa de detección: el número de detecciones por cada 100 días-cámara, año por año.") : LS("Naive occupancy: the share of sites with at least one detection, year by year.","Ocupación ingenua: la proporción de sitios con al menos una detección, año por año.")) + (B?" "+LS(`Orange line: ${SN(sp2)}.`,`Línea naranja: ${SN(sp2)}.`):"");
 }
+
 
 /* ---------- activity chart ---------- */
 let chart=null;
@@ -2431,13 +2452,13 @@ function renderMapText(){
     <p class="note">${LS("Areas are thirds of each park from north to south, based on the displayed camera positions, which are rounded to about 100 m. The park outlines are drawn in red (Schenck Forest) and blue (Umstead State Park).","Las zonas son tercios de cada parque, de norte a sur, según las posiciones mostradas de las cámaras, que están redondeadas a unos 100 m. Los contornos de los parques se dibujan en rojo (Schenck Forest) y en azul (Umstead State Park).")}</p>`;
 }
 function renderChartTables(){
-  const tr=trendFor(), sp=SPK[S.sp], rate=isRate(), years=[...S.years];
+  const sp=SPK[S.sp], rate=isRate(), years=[...S.years];
   const trendTitle=$("trend-title").textContent.trim();
-  if(tr && tr.years.length){
-    const rows=tr.years.map((y,i)=>`<tr><th scope="row">${y}</th><td>${tr.n[i]}</td><td>${fmt(tr.days[i])}</td><td>${fmt(tr.det[i])}</td><td>${rate?fmt(tr.rate[i],1):fmt(tr.occ[i]*100)+"%"}</td><td>${tr.n[i]<8?"–":(rate?fmt(tr.rate_lo[i],1)+" – "+fmt(tr.rate_hi[i],1):fmt(tr.occ_lo[i]*100)+"% – "+fmt(tr.occ_hi[i]*100)+"%")}</td></tr>`).join("");
-    $("trend-data-body").innerHTML=`<table><caption>${trendTitle}</caption><thead><tr><th scope="col">${LS("Year","Año")}</th><th scope="col">${LS("Camera sites","Sitios de cámara")}</th><th scope="col">${LS("Camera-days","Días-cámara")}</th><th scope="col">${LS("Detections","Detecciones")}</th><th scope="col">${rate?LS("Detections per 100 camera-days","Detecciones por cada 100 días-cámara"):LS("Sites with a detection","Sitios con una detección")}</th><th scope="col">${LS("95% interval","Intervalo del 95%")}</th></tr></thead><tbody>${rows}</tbody></table>`;
-  } else $("trend-data-body").innerHTML=`<p>${LS("There is nothing to chart in this view.","No hay nada que graficar en esta vista.")}</p>`;
-  $("tchart").setAttribute("aria-label", trendTitle+". "+LS("A table with the same numbers is below the chart.","Debajo del gráfico hay una tabla con los mismos números."));
+  const cmpKey=(S.cmp && S.cmp!==S.sp && SPK[S.cmp]) ? S.cmp : "";
+  const trendTable=(t,caption)=> t && t.years.length ? `<table><caption>${caption}</caption><thead><tr><th scope="col">${LS("Year","Año")}</th><th scope="col">${LS("Camera sites","Sitios de cámara")}</th><th scope="col">${LS("Camera-days","Días-cámara")}</th><th scope="col">${LS("Detections","Detecciones")}</th><th scope="col">${rate?LS("Detections per 100 camera-days","Detecciones por cada 100 días-cámara"):LS("Sites with a detection","Sitios con una detección")}</th><th scope="col">${LS("95% interval","Intervalo del 95%")}</th></tr></thead><tbody>${t.years.map((y,i)=>`<tr><th scope="row">${y}</th><td>${t.n[i]}</td><td>${fmt(t.days[i])}</td><td>${fmt(t.det[i])}</td><td>${rate?fmt(t.rate[i],1):fmt(t.occ[i]*100)+"%"}</td><td>${t.n[i]<8?"–":(rate?fmt(t.rate_lo[i],1)+" – "+fmt(t.rate_hi[i],1):fmt(t.occ_lo[i]*100)+"% – "+fmt(t.occ_hi[i]*100)+"%")}</td></tr>`).join("")}</tbody></table>` : "";
+  const t1=trendTable(trendOf(S.sp),trendTitle), t2=cmpKey?trendTable(trendOf(cmpKey),LS(`The same chart for ${SN(SPK[cmpKey])}`,`El mismo gráfico para ${SN(SPK[cmpKey])}`)):"";
+  $("trend-data-body").innerHTML = (t1||t2) ? t1+t2 : `<p>${LS("There is nothing to chart in this view.","No hay nada que graficar en esta vista.")}</p>`;
+  $("tchart").setAttribute("aria-label", trendTitle+(cmpKey?" ("+LS("compared with ","comparado con ")+nm(SPK[cmpKey])+")":"")+". "+LS("A table with the same numbers is below the chart.","Debajo del gráfico hay una tabla con los mismos números."));
   const to24=a=>{const o=new Array(24).fill(0); a.forEach((v,i)=>o[Math.floor(i/2)]+=v); return o;};
   const pc24=a=>{const t=a.reduce((x,y)=>x+y,0); return t? a.map(v=>v/t*100):a;};
   const sets=[[SN(sp),pc24(to24(hourly(S.sp,S.tab,years)))]];
@@ -2454,10 +2475,11 @@ function announce(){   // a short spoken summary whenever the view changes
 
 /* ---------- compare, downloads, links, printing ---------- */
 function fillCmp(){
-  const sel=$("sel-cmp"); if(S.cmp===S.sp) S.cmp="";
-  sel.innerHTML=LS('<option value="">None</option>','<option value="">Ninguno</option>')+SP.filter(x=>x.key!==S.sp).map(x=>`<option value="${x.key}">${SN(x)}</option>`).join("");
-  sel.value=S.cmp;
+  if(S.cmp===S.sp) S.cmp="";
+  const html=LS('<option value="">None</option>','<option value="">Ninguno</option>')+SP.filter(x=>x.key!==S.sp).map(x=>`<option value="${x.key}">${SN(x)}</option>`).join("");
+  for(const id of ["sel-cmp","sel-cmp2"]){ const sel=$(id); sel.innerHTML=html; sel.value=S.cmp; }
 }
+function syncCmp(){ $("sel-cmp").value=S.cmp; $("sel-cmp2").value=S.cmp; renderChart(); renderTrend(); renderChartTables(); ["trend-note","act-note"].forEach(id=>hintify($(id))); setHash(); }
 const PLACE = new Proxy({}, {get:(t,k)=>LS({both:"Both sites",schenck:"Schenck Forest",umstead:"Umstead State Park"},{both:"Ambos sitios",schenck:"Bosque Schenck",umstead:"Parque Estatal Umstead"})[k]});
 function downloadCSV(name, rows){
   const csv=rows.map(r=>r.map(v=>{ v=String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(",")).join("\n");
@@ -2500,11 +2522,11 @@ function updatePrintHead(){
 }
 window.addEventListener("beforeprint",()=>{   // fit the charts to the paper width, with shorter axis labels
   const w=700, h=132;
-  if(tchart){ const t=tchart.options.scales.y.title; tchart._label=t.text; t.text=isRate()?LS("per 100 camera-days","por 100 días-cámara"):LS("% of sites","% de sitios"); tchart.resize(w,h); }
+  if(tchart){ const t=tchart.options.scales.y.title; tchart._label=t.text; t.text=isRate()?LS("per 100 camera-days","por 100 días-cámara"):LS("% of sites","% de sitios"); const y2=tchart.options.scales.y2; if(y2){ tchart._label2=y2.title.text; y2.title.text=isRate()?LS("per 100 camera-days","por 100 días-cámara"):LS("% of sites","% de sitios"); } tchart.resize(w,h); }
   if(chart){ const t=chart.options.scales.y.title; chart._label=t.text; t.text=LS("% per hour","% por hora"); chart.resize(w,h); }
 });
 window.addEventListener("afterprint",()=>{
-  if(tchart){ if(tchart._label) tchart.options.scales.y.title.text=tchart._label; tchart.resize(); }
+  if(tchart){ if(tchart._label) tchart.options.scales.y.title.text=tchart._label; if(tchart._label2 && tchart.options.scales.y2) tchart.options.scales.y2.title.text=tchart._label2; tchart.resize(); }
   if(chart){ if(chart._label) chart.options.scales.y.title.text=chart._label; chart.resize(); }
 });
 function tabsA11y(){
@@ -2560,8 +2582,10 @@ $("chk-area").addEventListener("change",e=>{ S.areaOn=e.target.checked; setSites
 $("chk-err").addEventListener("change",e=>{ S.err=e.target.checked; renderTrend(); renderChartTables(); });
 $("layer-op").addEventListener("input",e=>{ S.op=+e.target.value/100; if(layerOv[S.layer]) layerOv[S.layer].setOpacity(S.op); });
 $("chk-humans").addEventListener("change",e=>{S.humans=e.target.checked; renderChart();});
-$("sel-cmp").addEventListener("change",e=>{ S.cmp=e.target.value; renderChart(); setHash(); });
-$("dl-one").addEventListener("click",()=>yearlyCSV([S.sp],`${LS("yearly-numbers","numeros-anuales")}_${S.tab}_${S.sp}_${S.period}.csv`));
+$("sel-cmp").addEventListener("change",e=>{ S.cmp=e.target.value; syncCmp(); });
+$("sel-cmp2").addEventListener("change",e=>{ S.cmp=e.target.value; syncCmp(); });
+$("chk-same").addEventListener("change",e=>{ S.same=e.target.checked; renderTrend(); renderChartTables(); hintify($("trend-note")); });
+$("dl-one").addEventListener("click",()=>yearlyCSV([S.sp].concat(S.cmp&&S.cmp!==S.sp?[S.cmp]:[]),`${LS("yearly-numbers","numeros-anuales")}_${S.tab}_${S.sp}${S.cmp&&S.cmp!==S.sp?"_vs_"+S.cmp:""}_${S.period}.csv`));
 $("dl-all").addEventListener("click",()=>yearlyCSV(SP.map(x=>x.key),`${LS("yearly-numbers","numeros-anuales")}_${S.tab}_${LS("all-animals","todos-los-animales")}_${S.period}.csv`));
 window.addEventListener("hashchange",applyHash);
 $("chk-bound").addEventListener("change",setBoundary);
